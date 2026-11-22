@@ -32,6 +32,7 @@ only short-lived salted hashes in memory for rate limits. Expired pastes are del
 Dev mode (PAWSTE_DEV_STATIC=<dist/tools>): also serves the static Toolbox and /p/<id>, for local testing.
 """
 import base64
+import contextlib
 import hashlib
 import hmac
 import json
@@ -125,11 +126,18 @@ def sha(s):
     return hashlib.sha256(s.encode()).hexdigest()
 
 
+@contextlib.contextmanager
 def db():
+    # `with sqlite3.connect() as con` only commits; it never closes. Close here so
+    # connections don't pile up until the 1024 open-file limit is hit (504s, 2026-11-22).
     con = sqlite3.connect(DATA / "pawste.db", timeout=10)
-    con.row_factory = sqlite3.Row
-    con.execute("PRAGMA foreign_keys = ON")
-    return con
+    try:
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA foreign_keys = ON")
+        with con:
+            yield con
+    finally:
+        con.close()
 
 
 def init():
