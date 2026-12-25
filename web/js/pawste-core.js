@@ -401,6 +401,12 @@
   P.qrSvg = function (text) {
     if (!window.qrcode) return "";
     var q = qrcode(0, "M"); q.addData(text); q.make();
-    return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    // A real picture (its own white + black), not SVG/CSS colors: browser night modes such as Brave's repaint those
+    // and turned the code dark on dark (seen on an iPhone, 2026-12-25). 4 squares of white all round = the QR standard.
+    var n = q.getModuleCount(), cell = 8, quiet = 4, c = document.createElement("canvas"), x = c.getContext("2d"), r, k;
+    c.width = c.height = (n + 2 * quiet) * cell;
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, c.width, c.height); x.fillStyle = "#000000";
+    for (r = 0; r < n; r++) for (k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + quiet) * cell, (r + quiet) * cell, cell, cell);
+    return '<img alt="QR code of the link" style="display:block;width:100%;height:auto;border-radius:8px" src="' + c.toDataURL("image/png") + '">';
   };
 })();
